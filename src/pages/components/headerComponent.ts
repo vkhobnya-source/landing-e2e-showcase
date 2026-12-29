@@ -25,7 +25,7 @@ export class HeaderComponent {
     this.responsiveContainer = page.locator('.site-nav-responsive-container')
   }
 
-  private submenuToggle(name: 'Products' | 'About Us'): Locator {
+  submenuToggle(name: 'Products' | 'About Us'): Locator {
     return this.root.getByRole('button', { name: `${name} submenu`, exact: true })
   }
 

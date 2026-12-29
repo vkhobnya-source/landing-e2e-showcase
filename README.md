@@ -23,18 +23,19 @@ Other scripts:
 | `npm run start:demo` | Start the demo landing page manually on `http://127.0.0.1:4173` |
 | `npm run typecheck` | Strict TypeScript check for config, page objects, fixtures, and tests |
 | `npm run lint` | ESLint with TypeScript and Playwright rules |
-| `npm run test:e2e` | Run all 18 tests in the default projects (Chromium desktop + mobile-chrome) |
-| `npm run test:e2e:smoke` | Run the 6 critical-path `@smoke` tests |
+| `npm run test:e2e` | Run all 23 tests in the default projects (Chromium desktop + mobile-chrome) |
+| `npm run test:e2e:smoke` | Run the 7 critical-path `@smoke` tests |
 | `npm run test:e2e:regression` | Run all `@regression` tests (includes smoke subset) |
 | `npm run test:e2e:mobile` | Run the `mobile-chrome` Pixel 7 project tests |
 | `npm run test:e2e:links` | Run the internal link integrity test |
+| `npm run test:e2e:a11y` | Run axe WCAG 2.1 A/AA scans and keyboard/focus tests |
 | `npm run report` | Open the local Playwright HTML report |
 
 Environment options:
 
 - `E2E_HEADED=1` – run headed locally to watch interactions.
 - `E2E_BASE_URL` – point the suite at an externally hosted copy of the same demo site (disables the bundled `webServer`, defaults to `http://127.0.0.1:4173`).
-- `E2E_BROWSERS=all` – add the `firefox` and `webkit` desktop projects (50 tests across 4 projects; used by nightly CI). Default is `chromium` + `mobile-chrome` (18 tests).
+- `E2E_BROWSERS=all` – add the `firefox` and `webkit` desktop projects (65 tests across 4 projects, 1 documented WebKit keyboard skip; used by nightly CI). Default is `chromium` + `mobile-chrome` (23 tests).
 - `CI=1` – enables CI reporters, one retry, two workers, and `forbidOnly`.
 
 ## Project structure
@@ -56,6 +57,7 @@ landing-e2e-showcase/
       components/headerComponent.ts
       components/cookieConsentComponent.ts
     support/constants.ts        # expected copy, routes, FAQ, tiers, footer links, badges
+    support/accessibility.ts    # axe-core WCAG 2.1 A/AA assertion helper
   tests/
     content.spec.ts             # metadata, hero, sections, solutions, testimonials, compliance
     faq.spec.ts                 # collapsed by default; independent expand/collapse
@@ -64,6 +66,8 @@ landing-e2e-showcase/
     book-demo.spec.ts           # CTA navigation; form fields and empty validation (no submission)
     cookie-consent.spec.ts      # accept/reject/customize, persistence, context isolation
     mobile.spec.ts              # mobile-chrome project: no horizontal overflow; mobile menu open/close
+    accessibility.spec.ts       # axe WCAG 2.1 A/AA scans: landing, booking, open privacy dialog
+    keyboard.spec.ts            # submenu Enter/Tab/Escape; dialog focus trap and focus restore
   docs/
     test-strategy.md
     automation-standards.md
@@ -92,12 +96,13 @@ Tests never touch third-party sites or real lead data; the demo site is fully ow
 - **`newSession` fixture** creates isolated browser contexts with their own `PageManager` and closes them in teardown, including for `storageState` reuse and fresh-context isolation tests.
 - **Projects and browser scope:** `chromium` runs the 16 desktop tests, `mobile-chrome` (Pixel 7 device, touch) runs `mobile.spec.ts`; desktop projects ignore mobile specs and the mobile project only matches them. `E2E_BROWSERS=all` adds `firefox` and `webkit` desktop projects without duplicating mobile coverage.
 - **Safety:** tests never fill or submit the booking form with valid lead data. The form test verifies required fields, native invalid state, that empty submission stays on the page with the form intact, and that no same-origin non-GET request is sent.
+- **Accessibility and keyboard:** `@axe-core/playwright` scans the EDC landing page (smoke), Book a Demo page, and the open privacy dialog against WCAG 2.1 A/AA tags; violations are reported as readable `rule: help (nodes)` lines. Keyboard tests cover Enter/Tab/Escape on the Products submenu and Tab-cycling/focus-restore inside the cookie dialog. The axe scan previously caught a real label-in-name defect on the form submit button (`aria-label="Submit"` with visible text `Book a Demo`), which was fixed in both the demo site and the page object. In WebKit, plain Tab skips links unless OS-level Full Keyboard Access is enabled, so the submenu Tab test is explicitly skipped there with a documented reason; the dialog keyboard test runs in all browsers.
 
 ## Coverage summary
 
-- **Smoke (6 per default run):** 5 desktop smoke tests on Chromium plus the mobile menu test on `mobile-chrome` — metadata/hero/stats/CTA, FAQ expand/collapse, primary nav + submenus, hero CTA navigation to booking page, cookie accept persistence, mobile menu open/close.
-- **Regression (18 per default run):** 16 desktop tests on Chromium + 2 mobile tests on `mobile-chrome` — all smoke plus core sections, tiers, solutions, case studies, compliance badges, footer links, internal link status checks, form field/empty validation, reject/customize cookie flows, context isolation/`storageState`, mobile layout, brand/home link.
-- **Cross-browser (nightly):** the same 16 desktop tests run on Firefox and WebKit in addition to Chromium (50 tests across 4 projects).
+- **Smoke (7 per default run):** 6 desktop smoke tests on Chromium (metadata/hero/stats/CTA, FAQ expand/collapse, primary nav + submenus, hero CTA navigation to booking page, cookie accept persistence, axe scan of the landing page) plus the mobile menu test on `mobile-chrome`.
+- **Regression (23 per default run):** 21 desktop tests on Chromium + 2 mobile tests on `mobile-chrome` — all smoke plus core sections, tiers, solutions, case studies, compliance badges, footer links, internal link status checks, form field/empty validation, reject/customize cookie flows, context isolation/`storageState`, mobile layout, brand/home link, axe scans of booking/dialog states, and keyboard/focus behaviour.
+- **Cross-browser (nightly):** the same 21 desktop tests run on Firefox and WebKit in addition to Chromium (65 tests across 4 projects; 64 pass + 1 documented WebKit Tab-to-link skip).
 - Full requirement → manual case → test mapping is in [docs/traceability-matrix.md](docs/traceability-matrix.md).
 
 ## Reports and failure evidence
@@ -114,13 +119,13 @@ Tests never touch third-party sites or real lead data; the demo site is fully ow
 2. `e2e` – all non-smoke tests split across two shards.
 3. `report` – merges shard blob reports into one HTML report artifact.
 
-Push/PR gates run the default projects (`chromium` + `mobile-chrome`). Scheduled and manual runs set `E2E_BROWSERS=all`, install Firefox/WebKit engines, and execute the full cross-browser matrix (50 tests across 4 projects).
+Push/PR gates run the default projects (`chromium` + `mobile-chrome`, 23 tests). Scheduled and manual runs set `E2E_BROWSERS=all`, install Firefox/WebKit engines, and execute the full cross-browser matrix (65 tests across 4 projects).
 
 ## Intentionally out of scope
 
 - **Authentication/RBAC:** the demo is a public marketing page with no login or roles.
 - **Real demo/lead submission:** not implemented by the demo site; only field contract, native validation, and "no same-origin write request on empty submit" are verified.
 - **External destination availability:** external hosts (e.g. LinkedIn) are contracted by href but not status-checked; only internal destinations are checked for HTTP 200.
-- **Visual/accessibility audit and mobile Safari:** PR gate is Chromium desktop plus Pixel 7 emulation, and nightly adds Firefox/WebKit desktop; mobile WebKit (iPhone), visual regression, and axe scans are planned follow-ups.
+- **Manual accessibility audit, visual regression, mobile Safari:** automated axe WCAG 2.1 A/AA scans and keyboard/focus tests are in the suite; manual screen-reader review, visual snapshots, and mobile WebKit (iPhone) are planned follow-ups. PR gate is Chromium desktop plus Pixel 7 emulation, and nightly adds Firefox/WebKit desktop. WebKit's plain Tab does not visit links without Full Keyboard Access, so that one submenu assertion is skipped there.
 
 See [docs/test-strategy.md](docs/test-strategy.md) and [docs/automation-standards.md](docs/automation-standards.md).

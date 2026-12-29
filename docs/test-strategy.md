@@ -15,7 +15,8 @@ Provide a maintainable, parallel-safe Playwright + TypeScript regression suite t
 - interactive behaviour (native FAQ disclosure widgets, mobile menu, cookie consent banner and customization dialog);
 - state isolation (fresh browser context vs `storageState` consent continuity);
 - link integrity (all internal destinations respond with HTML 200);
-- mobile responsiveness (no horizontal overflow, key content and menu usable on Pixel 7 emulation).
+- mobile responsiveness (no horizontal overflow, key content and menu usable on Pixel 7 emulation);
+- accessibility (automated axe WCAG 2.1 A/AA scans of the landing page, booking page, and open privacy dialog) and keyboard/focus behaviour (submenu and cookie dialog focus management).
 
 ## 2. Scope and applicability
 
@@ -31,6 +32,8 @@ Provide a maintainable, parallel-safe Playwright + TypeScript regression suite t
 | Cookie consent | Banner controls, Accept/Reject persistence across reload, Customize dialog categories/close/save, fresh-context isolation, `storageState` continuity |
 | Link integrity | Unique internal links on the EDC page all return HTTP 200 with HTML content type |
 | Mobile | Pixel 7 emulation: no horizontal overflow, key sections/CTA visible, menu open/close |
+| Accessibility (automated) | axe-core WCAG 2.1 A/AA scan with zero violations on the EDC landing page (`@smoke`), Book a Demo page, and open cookie customization dialog |
+| Keyboard & focus | Enter/Tab/Escape on the Products submenu with focus returning to the toggle; cookie dialog moves focus in, traps Tab/Shift+Tab, and restores focus to Customize on Escape |
 | Diagnostics | Uncaught page errors fail tests; console/network evidence attached on failure; trace/screenshot/video retained |
 
 ### Out of scope / not applicable
@@ -38,13 +41,13 @@ Provide a maintainable, parallel-safe Playwright + TypeScript regression suite t
 - **Authentication and RBAC:** the demo is a public marketing page without login, roles, or protected routes. Browser-context and cookie/session-state isolation are covered instead.
 - **Successful demo submission / CRM lead creation:** the demo form intentionally has no submit handler; only field contract, native validation, and "no same-origin write request on empty submit" are automated.
 - **External link availability:** external destinations are verified by href contract only.
-- **Visual regression, accessibility audit, mobile Safari:** the PR gate is Chromium desktop and Pixel 7 emulation; nightly CI adds Firefox and WebKit desktop projects. Visual snapshots, axe/accessibility audits, and mobile WebKit remain backlog items.
+- **Manual accessibility audit, visual regression, mobile Safari:** automated axe WCAG 2.1 A/AA scans cover three key states, but manual screen-reader testing, a full manual WCAG audit, visual snapshots, and mobile WebKit (iPhone) are backlog items. The PR gate is Chromium desktop and Pixel 7 emulation; nightly CI adds Firefox and WebKit desktop projects.
 
 ## 3. Risk-based priorities
 
-- **P0 – Smoke (6 tests):** page loads with correct metadata/hero/stats/CTA; FAQ expand/collapse; primary nav + submenus; hero CTA reaches booking page; cookie Accept persists; mobile menu opens/closes. These form the fast release gate.
-- **P1 – Regression (remaining 12):** detailed section content, solutions/testimonials/compliance/closing CTA, footer links, brand link, internal link statuses, form field/empty validation, Reject/Customize cookie flows, context isolation, mobile layout.
-- **P2 – Future:** accessibility (axe/keyboard), visual regression, mobile WebKit, CMS copy change monitoring.
+- **P0 – Smoke (7 tests):** page loads with correct metadata/hero/stats/CTA; FAQ expand/collapse; primary nav + submenus; hero CTA reaches booking page; cookie Accept persists; axe scan of the landing page; mobile menu opens/closes. These form the fast release gate.
+- **P1 – Regression (remaining 16):** detailed section content, solutions/testimonials/compliance/closing CTA, footer links, brand link, internal link statuses, form field/empty validation, Reject/Customize cookie flows, context isolation, mobile layout, axe scans of the booking page and open privacy dialog, keyboard/focus behaviour of the submenu and dialog.
+- **P2 – Future:** visual regression, mobile WebKit, HTTP contract checks, CMS copy change monitoring.
 
 ## 4. Environment and data
 
@@ -55,8 +58,8 @@ Provide a maintainable, parallel-safe Playwright + TypeScript regression suite t
 
 ## 5. Execution and CI
 
-- Local: `npm run typecheck`, `npm run lint`, `npm run test:e2e` (or tagged subsets).
-- CI: typecheck + lint + `@smoke` job; non-smoke sharded E2E job (2 shards, 2 workers, 1 retry); merged HTML report job. Push/PR runs the default projects (`chromium` + `mobile-chrome`); nightly schedule and `workflow_dispatch` set `E2E_BROWSERS=all`, install Firefox/WebKit, and run the 50-test cross-browser matrix.
+- Local: `npm run typecheck`, `npm run lint`, `npm run test:e2e` (or tagged subsets, e.g. `npm run test:e2e:a11y`, `npm run test:e2e:smoke`).
+- CI: typecheck + lint + `@smoke` job; non-smoke sharded E2E job (2 shards, 2 workers, 1 retry); merged HTML report job. Push/PR runs the default projects (`chromium` + `mobile-chrome`, 23 tests); nightly schedule and `workflow_dispatch` set `E2E_BROWSERS=all`, install Firefox/WebKit, and run the 65-test cross-browser matrix (64 pass + 1 documented WebKit keyboard skip).
 - Artifacts: HTML/JSON reports, blob reports, failure screenshots/videos/traces, `browser-diagnostics.json`.
 
 ## 6. Entry / exit criteria
@@ -65,7 +68,7 @@ Provide a maintainable, parallel-safe Playwright + TypeScript regression suite t
 
 **Exit (green):**
 - Typecheck and lint clean.
-- All 6 smoke tests and all 18 regression tests pass, or failures are triaged as site regression, environment, or test issue with evidence attached.
+- All 7 smoke tests and all 23 tests in the default projects pass (cross-browser nightly: 65 tests, 64 pass + 1 documented WebKit Tab-to-link skip), or failures are triaged as site regression, environment, or test issue with evidence attached.
 - No uncaught page errors.
 
 ## 7. Risks and mitigations
@@ -77,10 +80,12 @@ Provide a maintainable, parallel-safe Playwright + TypeScript regression suite t
 | Cookie banner blocks actions | Click interception | Locator handler auto-accepts in normal tests; manual mode + hydration wait in cookie tests |
 | Shared mutable state across tests | Order dependence/flakes | Fresh context per test; isolated contexts/`storageState` test; `fullyParallel: true` |
 | Accidental lead submission | Fake lead data pollution | Never fill valid lead data; test empty invalid submit only and assert no same-origin write |
+| Accessibility regression (labels, names, contrast, ARIA state) | WCAG failures shipped to production | axe WCAG 2.1 A/AA scan in the smoke and regression suite; the scan caught and fixed a label-in-name mismatch on the submit button |
+| WebKit keyboard differences | False failure or blind spot on Safari | Documented skip for plain-Tab-to-link without Full Keyboard Access; dialog focus-trap test runs in WebKit |
 
 ## 8. Future roadmap
 
-1. Accessibility scan (axe) and keyboard/focus checks (submenu/modal focus management).
+1. Manual screen-reader check and broader manual WCAG audit beyond automated rules.
 2. Mobile WebKit (iPhone) project and additional mobile viewports on a scheduled pipeline.
 3. HTTP contract checks (robots, sitemap, redirects, 404, security headers).
 4. TestRail/ReportPortal integration keyed by local `MC-*` IDs.

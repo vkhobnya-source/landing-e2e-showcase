@@ -196,12 +196,27 @@ const clientScript = `
 
   function initMenus() {
     document.querySelectorAll('.submenu-toggle').forEach(function (button) {
+      var list = document.getElementById(button.getAttribute('aria-controls'));
+      var container = button.closest('.nav-item');
+
+      function setExpanded(expanded) {
+        button.setAttribute('aria-expanded', String(expanded));
+        if (list) list.hidden = !expanded;
+      }
+
       button.addEventListener('click', function () {
-        var expanded = button.getAttribute('aria-expanded') === 'true';
-        var list = document.getElementById(button.getAttribute('aria-controls'));
-        button.setAttribute('aria-expanded', String(!expanded));
-        if (list) list.hidden = expanded;
+        setExpanded(button.getAttribute('aria-expanded') !== 'true');
       });
+
+      if (container) {
+        container.addEventListener('keydown', function (event) {
+          if (event.key === 'Escape' && button.getAttribute('aria-expanded') === 'true') {
+            event.preventDefault();
+            setExpanded(false);
+            button.focus();
+          }
+        });
+      }
     });
 
     var openButton = document.querySelector('.menu-open-btn');
@@ -236,6 +251,12 @@ const clientScript = `
     var customize = banner.querySelector('.cookie-customize-btn');
     var close = dialog.querySelector('#cookie-dialog-close');
     var save = dialog.querySelector('.cookie-save-btn');
+    var firstField = dialog.querySelector('#cookie-checkbox-functional');
+
+    function closeDialog(restoreFocus) {
+      dialog.hidden = true;
+      if (restoreFocus) customize.focus();
+    }
 
     accept.addEventListener('click', function () {
       setCookie('site_consent', 'accepted');
@@ -247,14 +268,39 @@ const clientScript = `
     });
     customize.addEventListener('click', function () {
       dialog.hidden = false;
+      if (firstField) firstField.focus();
     });
     close.addEventListener('click', function () {
-      dialog.hidden = true;
+      closeDialog(true);
     });
     save.addEventListener('click', function () {
       setCookie('site_consent', 'customized');
-      dialog.hidden = true;
+      closeDialog(false);
       banner.hidden = true;
+    });
+
+    dialog.addEventListener('keydown', function (event) {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        closeDialog(true);
+        return;
+      }
+      if (event.key !== 'Tab') return;
+
+      var focusable = Array.prototype.slice.call(
+        dialog.querySelectorAll('input:not([disabled]), button'),
+      );
+      if (focusable.length === 0) return;
+
+      var first = focusable[0];
+      var last = focusable[focusable.length - 1];
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first.focus();
+      }
     });
   }
 
@@ -521,7 +567,7 @@ function bookDemoPage() {
     <p>Tell us about your study and we will get back to you.</p>
     <form class="lead-form" aria-label="Lead Generation Form">
       ${fields}
-      <button type="submit" class="cta" aria-label="Submit">Book a Demo</button>
+      <button type="submit" class="cta">Book a Demo</button>
     </form>
   </section>
 </main>`

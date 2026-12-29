@@ -11,8 +11,8 @@ export class BookDemoPage {
     this.page = page
     this.heading = page.getByRole('heading', { level: 1, name: 'Book a Demo', exact: true })
     this.form = page.getByRole('form', { name: 'Lead Generation Form', exact: true })
-    // The form button's aria-label overrides its visible "Book a Demo" text.
-    this.submitButton = this.form.getByRole('button', { name: 'Submit', exact: true })
+    // Accessible name intentionally matches the visible label (WCAG 2.5.3 Label in Name).
+    this.submitButton = this.form.getByRole('button', { name: 'Book a Demo', exact: true })
   }
 
   field(name: string): Locator {

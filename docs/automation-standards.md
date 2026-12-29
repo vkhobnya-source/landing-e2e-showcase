@@ -14,6 +14,7 @@ demo-site/
 src/
   fixtures/test.ts               # shared Playwright fixtures and options
   support/constants.ts           # expected copy, routes, FAQ, tiers, links, badges
+  support/accessibility.ts       # axe-core WCAG 2.1 A/AA assertion helper
   pages/
     pageManager.ts               # navigation and page-object entry point
     edcPage.ts                   # landing page content, FAQ, compliance
@@ -21,7 +22,7 @@ src/
     components/headerComponent.ts
     components/cookieConsentComponent.ts
 tests/
-  <feature>.spec.ts              # content, faq, navigation, links, book-demo, cookie-consent, mobile
+  <feature>.spec.ts              # content, faq, navigation, links, book-demo, cookie-consent, mobile, accessibility, keyboard
 docs/
   test-strategy.md
   automation-standards.md
@@ -29,22 +30,23 @@ docs/
 ```
 
 - Spec files: `<feature>.spec.ts`.
-- Page objects/components: `<Feature>Page` / `<Feature>Component`; methods are verbs (`gotoEdc`, `toggleFaq`, `openMobileMenu`); assertion helpers start with `expectXxx` (`expectAllFaqCollapsed`, `expectRequiredFields`).
+- Page objects/components: `<Feature>Page` / `<Feature>Component`; methods are verbs (`gotoEdc`, `toggleFaq`, `openMobileMenu`); assertion helpers start with `expectXxx` (`expectAllFaqCollapsed`, `expectRequiredFields`, `expectNoAccessibilityViolations`).
 - Test titles describe observable behaviour, not implementation details.
-- Tests import `test` and `expect` from `src/fixtures/test.ts`, never directly from `@playwright/test` (only `devices` may be imported from `@playwright/test` in mobile spec).
+- Tests import `test` and `expect` from `src/fixtures/test.ts`, never directly from `@playwright/test` (only `devices` may be imported from `@playwright/test` in `playwright.config.ts`).
 - Expected strings and routes live in `src/support/constants.ts`; avoid duplicating magic strings across tests. Demo site templates mirror those contracts.
 
 ## 2. Tags and suite membership
 
-Every test belongs to `@regression` on its enclosing `test.describe`. Smoke tests add `@smoke` on the individual test. Feature tags: `@content`, `@faq`, `@navigation`, `@links`, `@book-demo`, `@cookies`, `@mobile`.
+Every test belongs to `@regression` on its enclosing `test.describe`. Smoke tests add `@smoke` on the individual test. Feature tags: `@content`, `@faq`, `@navigation`, `@links`, `@book-demo`, `@cookies`, `@mobile`, `@a11y`, `@keyboard`.
 
-Current smoke subset (6, keep ≤ 10–12):
+Current smoke subset (7, keep ≤ 10–12):
 1. content – loads with expected document metadata, hero value proposition, stats, and primary CTA
 2. faq – expands and collapses FAQ answers independently with native disclosure controls
 3. navigation – exposes primary navigation and expands and collapses the Products and About Us submenus
 4. book-demo – navigates from the hero CTA to the demo booking page
 5. cookies – accepts cookies, hides the banner, and persists consent across reload
-6. mobile – opens and closes the mobile navigation menu
+6. accessibility – EDC landing page has no automated WCAG 2.1 A/AA violations
+7. mobile – opens and closes the mobile navigation menu
 
 ## 3. Locators and waits
 
@@ -62,9 +64,11 @@ Priority order:
 
 Rules:
 - No `page.waitForTimeout(...)`, no `waitForLoadState('networkidle')`, no arbitrary timeout increases.
-- Use web-first assertions (`toBeVisible`, `toHaveText`, `toContainText`, `toHaveAttribute`, `toHaveCount`, `toHaveJSProperty`, `toBeHidden`, `toBeChecked`) and `expect.poll` only for composite checks (cookie presence, form validity).
+- Use web-first assertions (`toBeVisible`, `toHaveText`, `toContainText`, `toHaveAttribute`, `toHaveCount`, `toHaveJSProperty`, `toBeHidden`, `toBeChecked`, `toBeFocused`) and `expect.poll` only for composite checks (cookie presence, form validity).
 - Avoid branching/conditionals in tests. Unpredictable cookie overlays are handled centrally by `consentGuard`; cookie-specific tests opt out via `consentMode: 'manual'` option.
-- Assert business outcomes: visible copy, hrefs, open/collapsed state, URL/title, persisted cookies, HTTP 200/HTML, no same-origin write on invalid submit.
+- Assert business outcomes: visible copy, hrefs, open/collapsed state, URL/title, persisted cookies, HTTP 200/HTML, no same-origin write on invalid submit, zero axe violations, focus position after keyboard actions.
+- Accessibility checks use `expectNoAccessibilityViolations(page)` from `src/support/accessibility.ts` (axe tags `wcag2a, wcag2aa, wcag21a, wcag21aa`); do not assert raw axe JSON directly in specs.
+- A browser-specific skip must be narrow, carry an explicit reason string, and be documented in the traceability matrix (currently one WebKit skip for Tab-to-link navigation).
 
 ## 4. Page objects, components, and fixtures
 
@@ -115,13 +119,15 @@ Rules:
 - [ ] Uses `pm`/fixtures/components; expected values centralized in `constants.ts`.
 - [ ] Locators follow priority order; exceptions documented in code comments.
 - [ ] No fixed sleeps, `networkidle`, conditionals in tests, or arbitrary timeouts.
-- [ ] Assertions verify visible/business outcomes (content, href, state, cookies, HTTP status, no lead write).
+- [ ] Assertions verify visible/business outcomes (content, href, state, cookies, HTTP status, no lead write, focus/axe results).
+- [ ] Accessibility/keyboard changes use the shared axe helper, assert focus position explicitly, and document any browser-specific skip with a reason.
+- [ ] Accessible name matches visible label for interactive controls (WCAG 2.5.3 Label in Name).
 - [ ] Test is parallel-safe and isolated; no shared accounts/files/state.
 - [ ] No real lead data or destructive external actions.
 - [ ] Strict typecheck and lint pass; no `any`/unused code.
 
 **Validation and traceability**
-- [ ] `npm run typecheck`, `npm run lint`, `npm run test:e2e` pass locally.
+- [ ] `npm run typecheck`, `npm run lint`, `npm run test:e2e` pass locally (and `E2E_BROWSERS=all` when touching cross-browser or keyboard behaviour).
 - [ ] Traceability matrix/docs updated if coverage changes.
 - [ ] Failure diagnostics/artifacts preserved.
 - [ ] CI green; flaky retries investigated, not ignored.
