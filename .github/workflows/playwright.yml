@@ -50,9 +50,8 @@ jobs:
 
       - name: Run smoke suite
         run: |
-          mkdir -p test-results
           set -o pipefail
-          npm run test:e2e:smoke -- --reporter=blob,line 2>&1 | tee test-results/playwright-output.txt
+          npm run test:e2e:smoke -- --reporter=blob,line 2>&1 | tee playwright-output.txt
 
       - name: Upload smoke blob report
         if: always()
@@ -67,17 +66,19 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: smoke-test-results
-          path: test-results/
+          path: |
+            test-results/
+            playwright-output.txt
           retention-days: 7
 
       - name: Publish smoke failure output to job summary
         if: failure()
         run: |
-          if [ -f test-results/playwright-output.txt ]; then
+          if [ -f playwright-output.txt ]; then
             {
               echo '### Smoke failure output'
               echo '```text'
-              tail -n 120 test-results/playwright-output.txt
+              tail -n 120 playwright-output.txt
               echo '```'
             } >> "$GITHUB_STEP_SUMMARY"
           fi
@@ -112,9 +113,8 @@ jobs:
 
       - name: Run remaining tests (shard ${{ matrix.shard }} of 2)
         run: |
-          mkdir -p test-results
           set -o pipefail
-          npx playwright test --grep-invert=@smoke --shard=${{ matrix.shard }}/2 --reporter=blob,line 2>&1 | tee test-results/playwright-output.txt
+          npx playwright test --grep-invert=@smoke --shard=${{ matrix.shard }}/2 --reporter=blob,line 2>&1 | tee playwright-output.txt
 
       - name: Upload this shard's blob report
         if: always()
@@ -129,20 +129,22 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: e2e-test-results-${{ matrix.shard }}
-          path: test-results/
+          path: |
+            test-results/
+            playwright-output.txt
           retention-days: 7
 
       - name: Publish shard failure output to job summary and annotations
         if: failure()
         run: |
-          if [ -f test-results/playwright-output.txt ]; then
+          if [ -f playwright-output.txt ]; then
             {
               echo '### E2E shard ${{ matrix.shard }}/2 failure output'
               echo '```text'
-              tail -n 160 test-results/playwright-output.txt
+              tail -n 160 playwright-output.txt
               echo '```'
             } >> "$GITHUB_STEP_SUMMARY"
-            grep -E '[0-9]+\) \[|Error:|Expected|Received|pixels|ratio|snapshot|Screenshot|diff' test-results/playwright-output.txt \
+            grep -E '[0-9]+\) \[|Error:|Expected|Received|pixels|ratio|snapshot|Screenshot|diff' playwright-output.txt \
               | tail -n 30 \
               | while IFS= read -r line; do
                   line="${line//'%'/'%25'}"
