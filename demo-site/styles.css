@@ -8,6 +8,36 @@
   display: none !important;
 }
 
+/*
+ * The demo bundles its own webfont so screenshots are deterministic across
+ * Linux and Windows. System font stacks resolve differently per platform
+ * (e.g. WenQuanYi Zen Hei in minimal Linux containers), which would make
+ * visual baselines drift even when the page itself is unchanged.
+ */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url('/assets/fonts/inter-latin-400-normal.woff2') format('woff2');
+}
+
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url('/assets/fonts/inter-latin-600-normal.woff2') format('woff2');
+}
+
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url('/assets/fonts/inter-latin-700-normal.woff2') format('woff2');
+}
+
 html,
 body {
   margin: 0;
@@ -15,7 +45,7 @@ body {
 }
 
 body {
-  font-family: system-ui, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif;
+  font-family: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif;
   line-height: 1.5;
   color: #1b2430;
   background: #ffffff;

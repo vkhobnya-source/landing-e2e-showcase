@@ -1,9 +1,11 @@
 import { expect, test } from '../src/fixtures/test'
 
 /**
- * Visual baselines are per-platform (`-linux` / `-win32`) because font
- * antialiasing differs between operating systems. The small pixel ratio
- * tolerance absorbs renderer noise without hiding layout or styling changes.
+ * The demo site bundles the Inter webfont, so glyph metrics are identical on
+ * Linux and Windows. Baselines are still stored per platform (`-linux` /
+ * `-win32`) because rasterisation and antialiasing differ between operating
+ * systems. The small pixel ratio tolerance absorbs renderer noise without
+ * hiding layout or styling changes.
  */
 const SCREENSHOT_OPTIONS = {
   animations: 'disabled',

@@ -16,6 +16,7 @@ export class PageManager {
 
   async goto(path: string): Promise<Response | null> {
     const response = await this.page.goto(path, { waitUntil: 'load' })
+    await this.waitForFonts()
     await this.waitForInteractiveScripts()
     return response
   }
@@ -34,8 +35,19 @@ export class PageManager {
 
   async reloadInteractive(): Promise<Response | null> {
     const response = await this.page.reload({ waitUntil: 'load' })
+    await this.waitForFonts()
     await this.waitForInteractiveScripts()
     return response
+  }
+
+  /**
+   * The demo bundles its webfont to keep layout and screenshots stable across
+   * platforms; wait until the font is ready before interacting or capturing.
+   */
+  private async waitForFonts(): Promise<void> {
+    await this.page.evaluate(async () => {
+      await document.fonts.ready
+    })
   }
 
   /**

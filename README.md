@@ -43,7 +43,7 @@ Environment options:
 
 ### Visual baselines and platforms
 
-Screenshot comparisons are pixel-sensitive to OS font rendering, so baselines are stored per platform using Playwright's default suffix: `*-chromium-linux.png` (CI, rendered in the Playwright Docker image) and `*-chromium-win32.png` (local Windows). Both sets live in `tests/visual.spec.ts-snapshots/` and are committed.
+Screenshot comparisons are pixel-sensitive to font rendering. The demo site bundles the open-source Inter webfont (`demo-site/fonts/`, SIL OFL) and loads it via `@font-face`, so text metrics do not depend on whatever `system-ui` resolves to on the host (minimal Linux containers can pick a completely different fallback font). Baselines are still stored per platform using Playwright's default suffix: `*-chromium-linux.png` (CI, rendered in the Playwright Docker image) and `*-chromium-win32.png` (local Windows). Both sets live in `tests/visual.spec.ts-snapshots/` and are committed.
 
 - Local Windows: `npm run test:e2e:visual:update` refreshes the `-win32` baselines.
 - Linux (to refresh the CI baselines from Windows/macOS), run the suite in the pinned Playwright Docker image:
@@ -61,7 +61,8 @@ Keep the image tag in sync with the installed `@playwright/test` version.
 landing-e2e-showcase/
   demo-site/
     server.mjs                  # dependency-free demo landing page (the system under test)
-    styles.css
+    styles.css                  # bundled Inter @font-face + page styles
+    fonts/                      # Inter latin WOFF2 (400/600/700) + OFL license
   playwright.config.ts          # chromium/mobile-chrome projects (+firefox/webkit with E2E_BROWSERS=all), webServer, traces/media on failure
   eslint.config.js
   tsconfig.json
@@ -98,6 +99,7 @@ landing-e2e-showcase/
 
 `demo-site/server.mjs` is a zero-dependency Node HTTP server that renders a realistic marketing landing page with:
 
+- a bundled Inter webfont (`@font-face`, self-hosted with an OFL license) so text rendering is deterministic across platforms;
 - a header with primary navigation and Products / About Us submenus;
 - hero, content sections, tiers, solutions, testimonials, compliance badges, FAQ (`<details>`), and closing CTA;
 - a demo booking form with seven labelled required fields;
@@ -119,7 +121,7 @@ Tests never touch third-party sites or real lead data; the demo site is fully ow
 - **Safety:** tests never fill or submit the booking form with valid lead data. The form test verifies required fields, native invalid state, that empty submission stays on the page with the form intact, and that no same-origin non-GET request is sent.
 - **Accessibility and keyboard:** `@axe-core/playwright` scans the EDC landing page (smoke), Book a Demo page, and the open privacy dialog against WCAG 2.1 A/AA tags; violations are reported as readable `rule: help (nodes)` lines. Keyboard tests cover Enter/Tab/Escape on the Products submenu and Tab-cycling/focus-restore inside the cookie dialog. The axe scan previously caught a real label-in-name defect on the form submit button (`aria-label="Submit"` with visible text `Book a Demo`), which was fixed in both the demo site and the page object. In WebKit, plain Tab skips links unless OS-level Full Keyboard Access is enabled, so the submenu Tab test is explicitly skipped there with a documented reason; the dialog keyboard test runs in all browsers.
 - **HTTP contract tests** use Playwright's `request` fixture (no browser page) to verify response-level behaviour: crawl policy and sitemap references, sitemap URL validity and destination status, `noindex` on 404, permanent trailing-slash redirects with query preservation, security headers across HTML/static/robots/error responses, Open Graph metadata, and `405` + `Allow` / `HEAD` method semantics. They need no browser engine, so they live in the `chromium` project only.
-- **Visual regression:** 9 `toHaveScreenshot` checks on Chromium desktop cover the hero viewport (header + hero), tiers, solutions, customer testimonials, compliance badges, FAQ (collapsed), footer link grid, Book a Demo form, and the open privacy dialog. Each capture accepts the cookie banner first and uses `animations: 'disabled'`, `caret: 'hide'`, and a 1% pixel-ratio tolerance; the footer copyright year is excluded by capturing the footer navigation only. Baselines are stored per platform (`-linux` for CI, `-win32` for local Windows) and failures produce expected/actual/diff images in `test-results/`.
+- **Visual regression:** 9 `toHaveScreenshot` checks on Chromium desktop cover the hero viewport (header + hero), tiers, solutions, customer testimonials, compliance badges, FAQ (collapsed), footer link grid, Book a Demo form, and the open privacy dialog. Each capture accepts the cookie banner first and uses `animations: 'disabled'`, `caret: 'hide'`, and a 1% pixel-ratio tolerance; the footer copyright year is excluded by capturing the footer navigation only. Rendering is made deterministic with the self-hosted Inter webfont (the page manager waits for `document.fonts.ready`), and baselines are stored per platform (`-linux` for CI, `-win32` for local Windows); failures produce expected/actual/diff images in `test-results/`.
 
 ## Coverage summary
 

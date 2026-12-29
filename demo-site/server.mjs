@@ -163,9 +163,16 @@ const GENERIC_PAGE_TITLES = {
 
 const stylesCss = readFileSync(join(__dirname, 'styles.css'), 'utf8')
 
+const fontFiles = new Map(
+  ['400', '600', '700'].map((weight) => [
+    `/assets/fonts/inter-latin-${weight}-normal.woff2`,
+    readFileSync(join(__dirname, 'fonts', `inter-latin-${weight}-normal.woff2`)),
+  ]),
+)
+
 const logoSvg = `<svg xmlns="http://www.w3.org/2000/svg" width="40" height="40" viewBox="0 0 40 40" role="img" aria-label="Aster EDC">
   <rect width="40" height="40" rx="8" fill="#1d4ed8"/>
-  <text x="20" y="27" font-family="Arial, sans-serif" font-size="22" font-weight="700" text-anchor="middle" fill="#ffffff">A</text>
+  <path d="M20 9v22M10.5 14.5l19 11M29.5 14.5l-19 11" fill="none" stroke="#ffffff" stroke-width="3.5" stroke-linecap="round"/>
 </svg>`
 
 const badgeSvg = `<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64" role="img" aria-label="Compliance badge">
@@ -692,6 +699,11 @@ const server = createServer((req, res) => {
 
   if (path === '/assets/styles.css') {
     send(req, res, 200, 'text/css; charset=utf-8', stylesCss)
+    return
+  }
+  const fontFile = fontFiles.get(path)
+  if (fontFile) {
+    send(req, res, 200, 'font/woff2', fontFile)
     return
   }
   if (path === '/assets/logo.svg') {
