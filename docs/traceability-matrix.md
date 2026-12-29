@@ -40,7 +40,7 @@
 | Authentication, login, roles, RBAC | **N/A** – public marketing page with no authenticated areas or role model; browser-context/cookie state isolation covered instead | No action unless an authenticated portal is added |
 | Successful demo/lead submission | ⚠️ Gap – demo site has no submit-processing backend; validated contract and empty-submit safety covered | Add a sandbox endpoint + fake fixtures if lead capture becomes in scope |
 | External link uptime | ⚠️ Gap – href contract only; third-party availability outside control | Planned scheduled external link monitor if required |
-| Cross-browser (Firefox/WebKit) | ⚠️ Gap – current gate is Chromium desktop + Pixel 7 emulation | Planned multi-browser project |
+| Cross-browser (Firefox/WebKit desktop) | ✅ Covered nightly – same 16 desktop tests run on Chromium, Firefox, and WebKit (`E2E_BROWSERS=all`, 50 tests across 4 projects); PR gate stays Chromium + Pixel 7 for speed | Monitor nightly results; add mobile WebKit (iPhone) if needed |
 | Accessibility audit (axe/keyboard focus) | ⚠️ Gap – basic accessible names/labels asserted, not full audit | Planned axe + keyboard checks, especially submenu/dialog focus |
 | Visual regression | ⚠️ Gap – functional/content assertions only | Planned after stable baseline |
 | TestRail / ReportPortal integration | ⚠️ Gap – local `MC-*` sync keys; reports are Playwright artifacts only | Pending integration |

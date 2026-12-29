@@ -38,17 +38,17 @@ Provide a maintainable, parallel-safe Playwright + TypeScript regression suite t
 - **Authentication and RBAC:** the demo is a public marketing page without login, roles, or protected routes. Browser-context and cookie/session-state isolation are covered instead.
 - **Successful demo submission / CRM lead creation:** the demo form intentionally has no submit handler; only field contract, native validation, and "no same-origin write request on empty submit" are automated.
 - **External link availability:** external destinations are verified by href contract only.
-- **Cross-browser, visual regression, accessibility audit:** current gate is Chromium desktop and Pixel 7 emulation. Firefox/WebKit projects, visual snapshots, and axe/accessibility audits are backlog items.
+- **Visual regression, accessibility audit, mobile Safari:** the PR gate is Chromium desktop and Pixel 7 emulation; nightly CI adds Firefox and WebKit desktop projects. Visual snapshots, axe/accessibility audits, and mobile WebKit remain backlog items.
 
 ## 3. Risk-based priorities
 
 - **P0 – Smoke (6 tests):** page loads with correct metadata/hero/stats/CTA; FAQ expand/collapse; primary nav + submenus; hero CTA reaches booking page; cookie Accept persists; mobile menu opens/closes. These form the fast release gate.
 - **P1 – Regression (remaining 12):** detailed section content, solutions/testimonials/compliance/closing CTA, footer links, brand link, internal link statuses, form field/empty validation, Reject/Customize cookie flows, context isolation, mobile layout.
-- **P2 – Future:** cross-browser, accessibility, visual, CMS copy change monitoring.
+- **P2 – Future:** accessibility (axe/keyboard), visual regression, mobile WebKit, CMS copy change monitoring.
 
 ## 4. Environment and data
 
-- **Environment:** bundled demo site started automatically by Playwright `webServer`; `E2E_BASE_URL` can point the suite at an externally hosted copy of the same demo site. Tests run headless Chromium at 1440×900; mobile tests use `devices['Pixel 7']` with touch.
+- **Environment:** bundled demo site started automatically by Playwright `webServer`; `E2E_BASE_URL` can point the suite at an externally hosted copy of the same demo site. Default projects are `chromium` (Desktop Chrome, 1440×900) and `mobile-chrome` (Pixel 7 device with touch, runs `mobile.spec.ts` only). `E2E_BROWSERS=all` adds `firefox` (Desktop Firefox) and `webkit` (Desktop Safari) desktop projects; desktop projects ignore mobile specs.
 - **Test data:** no accounts, no uploaded files, no personal data, no external network calls. All expected copy/routes live in `src/support/constants.ts`. Each test owns a fresh browser context; tests are fully parallel.
 - **Hydration contract:** the demo site delays script hydration until the first pointer interaction. Tests perform a neutral pointer move after `load` and wait for `body` to drop `site-nojs` before interacting, so menus/cookie consent are deterministic.
 - **Cookie banner:** appears only after scripts hydrate. Normal tests use the `consentGuard` locator handler to accept it; cookie tests use `consentMode: 'manual'`.
@@ -56,7 +56,7 @@ Provide a maintainable, parallel-safe Playwright + TypeScript regression suite t
 ## 5. Execution and CI
 
 - Local: `npm run typecheck`, `npm run lint`, `npm run test:e2e` (or tagged subsets).
-- CI: typecheck + lint + `@smoke` job; non-smoke sharded E2E job (2 shards, 2 workers, 1 retry); merged HTML report job. Nightly schedule and `workflow_dispatch` support scheduled monitoring.
+- CI: typecheck + lint + `@smoke` job; non-smoke sharded E2E job (2 shards, 2 workers, 1 retry); merged HTML report job. Push/PR runs the default projects (`chromium` + `mobile-chrome`); nightly schedule and `workflow_dispatch` set `E2E_BROWSERS=all`, install Firefox/WebKit, and run the 50-test cross-browser matrix.
 - Artifacts: HTML/JSON reports, blob reports, failure screenshots/videos/traces, `browser-diagnostics.json`.
 
 ## 6. Entry / exit criteria
@@ -81,7 +81,7 @@ Provide a maintainable, parallel-safe Playwright + TypeScript regression suite t
 ## 8. Future roadmap
 
 1. Accessibility scan (axe) and keyboard/focus checks (submenu/modal focus management).
-2. Firefox/WebKit and additional mobile viewports on a scheduled pipeline.
+2. Mobile WebKit (iPhone) project and additional mobile viewports on a scheduled pipeline.
 3. HTTP contract checks (robots, sitemap, redirects, 404, security headers).
 4. TestRail/ReportPortal integration keyed by local `MC-*` IDs.
 5. Visual snapshots of key sections.

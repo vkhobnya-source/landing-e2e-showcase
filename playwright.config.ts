@@ -3,12 +3,28 @@ import { defineConfig, devices } from '@playwright/test'
 const baseURL = process.env.E2E_BASE_URL ?? 'http://127.0.0.1:4173'
 const isCI = !!process.env.CI
 const usesExternalTarget = !!process.env.E2E_BASE_URL
+const allBrowsers = process.env.E2E_BROWSERS === 'all'
 
 /**
- * The suite runs against a bundled static demo landing page by default.
- * `webServer` starts it automatically; set `E2E_BASE_URL` to point the same
- * contract tests at an externally hosted copy instead.
+ * Default projects (local and PR gate): Chromium desktop + mobile Chrome.
+ * Set `E2E_BROWSERS=all` (nightly CI) to add Firefox and WebKit desktop projects.
+ * Mobile specs run only in the `mobile-chrome` project.
  */
+const crossBrowserProjects = allBrowsers
+  ? [
+      {
+        name: 'firefox',
+        use: { ...devices['Desktop Firefox'], viewport: { width: 1440, height: 900 } },
+        testIgnore: /mobile\.spec\.ts/,
+      },
+      {
+        name: 'webkit',
+        use: { ...devices['Desktop Safari'], viewport: { width: 1440, height: 900 } },
+        testIgnore: /mobile\.spec\.ts/,
+      },
+    ]
+  : []
+
 export default defineConfig({
   testDir: './tests',
   outputDir: 'test-results',
@@ -55,6 +71,16 @@ export default defineConfig({
         ...devices['Desktop Chrome'],
         viewport: { width: 1440, height: 900 },
       },
+      testIgnore: /mobile\.spec\.ts/,
+    },
+    ...crossBrowserProjects,
+    {
+      name: 'mobile-chrome',
+      use: {
+        ...devices['Pixel 7'],
+        browserName: 'chromium',
+      },
+      testMatch: /mobile\.spec\.ts/,
     },
   ],
 })

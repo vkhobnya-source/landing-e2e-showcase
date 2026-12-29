@@ -23,10 +23,10 @@ Other scripts:
 | `npm run start:demo` | Start the demo landing page manually on `http://127.0.0.1:4173` |
 | `npm run typecheck` | Strict TypeScript check for config, page objects, fixtures, and tests |
 | `npm run lint` | ESLint with TypeScript and Playwright rules |
-| `npm run test:e2e` | Run all 18 tests |
+| `npm run test:e2e` | Run all 18 tests in the default projects (Chromium desktop + mobile-chrome) |
 | `npm run test:e2e:smoke` | Run the 6 critical-path `@smoke` tests |
 | `npm run test:e2e:regression` | Run all `@regression` tests (includes smoke subset) |
-| `npm run test:e2e:mobile` | Run the Pixel 7 mobile emulation tests |
+| `npm run test:e2e:mobile` | Run the `mobile-chrome` Pixel 7 project tests |
 | `npm run test:e2e:links` | Run the internal link integrity test |
 | `npm run report` | Open the local Playwright HTML report |
 
@@ -34,6 +34,7 @@ Environment options:
 
 - `E2E_HEADED=1` – run headed locally to watch interactions.
 - `E2E_BASE_URL` – point the suite at an externally hosted copy of the same demo site (disables the bundled `webServer`, defaults to `http://127.0.0.1:4173`).
+- `E2E_BROWSERS=all` – add the `firefox` and `webkit` desktop projects (50 tests across 4 projects; used by nightly CI). Default is `chromium` + `mobile-chrome` (18 tests).
 - `CI=1` – enables CI reporters, one retry, two workers, and `forbidOnly`.
 
 ## Project structure
@@ -43,7 +44,7 @@ landing-e2e-showcase/
   demo-site/
     server.mjs                  # dependency-free demo landing page (the system under test)
     styles.css
-  playwright.config.ts          # chromium project, webServer, traces/media on failure
+  playwright.config.ts          # chromium/mobile-chrome projects (+firefox/webkit with E2E_BROWSERS=all), webServer, traces/media on failure
   eslint.config.js
   tsconfig.json
   src/
@@ -62,7 +63,7 @@ landing-e2e-showcase/
     links.spec.ts               # every internal link destination returns HTML 200
     book-demo.spec.ts           # CTA navigation; form fields and empty validation (no submission)
     cookie-consent.spec.ts      # accept/reject/customize, persistence, context isolation
-    mobile.spec.ts              # no horizontal overflow; mobile menu open/close
+    mobile.spec.ts              # mobile-chrome project: no horizontal overflow; mobile menu open/close
   docs/
     test-strategy.md
     automation-standards.md
@@ -89,12 +90,14 @@ Tests never touch third-party sites or real lead data; the demo site is fully ow
 - **`consentGuard` auto fixture** registers a Playwright locator handler that accepts the cookie banner before another action if it appears. Cookie tests opt into `test.use({ consentMode: 'manual' })` so they can assert the real banner, Reject/Customize/Accept behaviour, and persistence.
 - **`diagnostics` auto fixture** records uncaught page errors, console errors, and failed requests. Uncaught page errors fail tests; evidence is attached as `browser-diagnostics.json` on failure. Console/network noise is recorded as evidence only.
 - **`newSession` fixture** creates isolated browser contexts with their own `PageManager` and closes them in teardown, including for `storageState` reuse and fresh-context isolation tests.
+- **Projects and browser scope:** `chromium` runs the 16 desktop tests, `mobile-chrome` (Pixel 7 device, touch) runs `mobile.spec.ts`; desktop projects ignore mobile specs and the mobile project only matches them. `E2E_BROWSERS=all` adds `firefox` and `webkit` desktop projects without duplicating mobile coverage.
 - **Safety:** tests never fill or submit the booking form with valid lead data. The form test verifies required fields, native invalid state, that empty submission stays on the page with the form intact, and that no same-origin non-GET request is sent.
 
 ## Coverage summary
 
-- **Smoke (6):** metadata/hero/stats/CTA, FAQ expand/collapse, primary nav + submenus, hero CTA navigation to booking page, cookie accept persistence, mobile menu open/close.
-- **Regression (18):** all smoke plus core sections, tiers, solutions, case studies, compliance badges, footer links, internal link status checks, form field/empty validation, reject/customize cookie flows, context isolation/`storageState`, mobile layout, brand/home link.
+- **Smoke (6 per default run):** 5 desktop smoke tests on Chromium plus the mobile menu test on `mobile-chrome` — metadata/hero/stats/CTA, FAQ expand/collapse, primary nav + submenus, hero CTA navigation to booking page, cookie accept persistence, mobile menu open/close.
+- **Regression (18 per default run):** 16 desktop tests on Chromium + 2 mobile tests on `mobile-chrome` — all smoke plus core sections, tiers, solutions, case studies, compliance badges, footer links, internal link status checks, form field/empty validation, reject/customize cookie flows, context isolation/`storageState`, mobile layout, brand/home link.
+- **Cross-browser (nightly):** the same 16 desktop tests run on Firefox and WebKit in addition to Chromium (50 tests across 4 projects).
 - Full requirement → manual case → test mapping is in [docs/traceability-matrix.md](docs/traceability-matrix.md).
 
 ## Reports and failure evidence
@@ -111,11 +114,13 @@ Tests never touch third-party sites or real lead data; the demo site is fully ow
 2. `e2e` – all non-smoke tests split across two shards.
 3. `report` – merges shard blob reports into one HTML report artifact.
 
+Push/PR gates run the default projects (`chromium` + `mobile-chrome`). Scheduled and manual runs set `E2E_BROWSERS=all`, install Firefox/WebKit engines, and execute the full cross-browser matrix (50 tests across 4 projects).
+
 ## Intentionally out of scope
 
 - **Authentication/RBAC:** the demo is a public marketing page with no login or roles.
 - **Real demo/lead submission:** not implemented by the demo site; only field contract, native validation, and "no same-origin write request on empty submit" are verified.
 - **External destination availability:** external hosts (e.g. LinkedIn) are contracted by href but not status-checked; only internal destinations are checked for HTTP 200.
-- **Cross-browser/visual/accessibility audit:** current gate is Chromium desktop plus Pixel 7 emulation; Firefox/WebKit projects, visual regression, and axe scans are planned follow-ups.
+- **Visual/accessibility audit and mobile Safari:** PR gate is Chromium desktop plus Pixel 7 emulation, and nightly adds Firefox/WebKit desktop; mobile WebKit (iPhone), visual regression, and axe scans are planned follow-ups.
 
 See [docs/test-strategy.md](docs/test-strategy.md) and [docs/automation-standards.md](docs/automation-standards.md).

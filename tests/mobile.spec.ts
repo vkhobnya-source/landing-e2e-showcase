@@ -1,7 +1,4 @@
-import { devices } from '@playwright/test'
 import { expect, test } from '../src/fixtures/test'
-
-test.use({ ...devices['Pixel 7'] })
 
 test.describe('Mobile experience', { tag: ['@mobile', '@regression'] }, () => {
   test('renders the landing page without horizontal overflow and keeps key content visible', async ({

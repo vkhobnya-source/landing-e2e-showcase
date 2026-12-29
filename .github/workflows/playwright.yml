@@ -9,6 +9,10 @@ on:
     - cron: '0 6 * * *'
   workflow_dispatch:
 
+env:
+  # PR/push gate: chromium + mobile-chrome. Nightly/manual: all browser projects.
+  E2E_BROWSERS: ${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && 'all' || 'default' }}
+
 concurrency:
   group: playwright-${{ github.ref }}
   cancel-in-progress: true
@@ -39,6 +43,10 @@ jobs:
 
       - name: Install Playwright browsers
         run: npx playwright install --with-deps chromium
+
+      - name: Install cross-browser engines (nightly/manual)
+        if: env.E2E_BROWSERS == 'all'
+        run: npx playwright install --with-deps firefox webkit
 
       - name: Run smoke suite
         run: npm run test:e2e:smoke -- --reporter=blob
@@ -82,6 +90,10 @@ jobs:
 
       - name: Install Playwright browsers
         run: npx playwright install --with-deps chromium
+
+      - name: Install cross-browser engines (nightly/manual)
+        if: env.E2E_BROWSERS == 'all'
+        run: npx playwright install --with-deps firefox webkit
 
       - name: Run remaining tests (shard ${{ matrix.shard }} of 2)
         run: npx playwright test --grep-invert=@smoke --shard=${{ matrix.shard }}/2 --reporter=blob
