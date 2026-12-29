@@ -1,0 +1,127 @@
+# Automation Standards and Review Checklist
+
+**Applies to:** `tests/**`, `src/**`, `playwright.config.ts`, CI workflow, and any new test code  
+**Related:** [Test Strategy](test-strategy.md) · [Traceability Matrix](traceability-matrix.md)
+
+---
+
+## 1. File and naming conventions
+
+```
+demo-site/
+  server.mjs                     # dependency-free demo landing page (system under test)
+  styles.css
+src/
+  fixtures/test.ts               # shared Playwright fixtures and options
+  support/constants.ts           # expected copy, routes, FAQ, tiers, links, badges
+  pages/
+    pageManager.ts               # navigation and page-object entry point
+    edcPage.ts                   # landing page content, FAQ, compliance
+    bookDemoPage.ts              # booking form contract
+    components/headerComponent.ts
+    components/cookieConsentComponent.ts
+tests/
+  <feature>.spec.ts              # content, faq, navigation, links, book-demo, cookie-consent, mobile
+docs/
+  test-strategy.md
+  automation-standards.md
+  traceability-matrix.md
+```
+
+- Spec files: `<feature>.spec.ts`.
+- Page objects/components: `<Feature>Page` / `<Feature>Component`; methods are verbs (`gotoEdc`, `toggleFaq`, `openMobileMenu`); assertion helpers start with `expectXxx` (`expectAllFaqCollapsed`, `expectRequiredFields`).
+- Test titles describe observable behaviour, not implementation details.
+- Tests import `test` and `expect` from `src/fixtures/test.ts`, never directly from `@playwright/test` (only `devices` may be imported from `@playwright/test` in mobile spec).
+- Expected strings and routes live in `src/support/constants.ts`; avoid duplicating magic strings across tests. Demo site templates mirror those contracts.
+
+## 2. Tags and suite membership
+
+Every test belongs to `@regression` on its enclosing `test.describe`. Smoke tests add `@smoke` on the individual test. Feature tags: `@content`, `@faq`, `@navigation`, `@links`, `@book-demo`, `@cookies`, `@mobile`.
+
+Current smoke subset (6, keep ≤ 10–12):
+1. content – loads with expected document metadata, hero value proposition, stats, and primary CTA
+2. faq – expands and collapses FAQ answers independently with native disclosure controls
+3. navigation – exposes primary navigation and expands and collapses the Products and About Us submenus
+4. book-demo – navigates from the hero CTA to the demo booking page
+5. cookies – accepts cookies, hides the banner, and persists consent across reload
+6. mobile – opens and closes the mobile navigation menu
+
+## 3. Locators and waits
+
+Priority order:
+
+1. Role + accessible name: `getByRole('link', { name: 'Book a Demo', exact: true })`, `getByRole('heading', { level: 1 })`.
+2. Label / text contract for labelled controls: form fields via `form.locator('[name="..."]')` + `toHaveAccessibleName` in booking-form assertions.
+3. Stable structural containers when there is no accessible role:
+   - `.site-section` layout blocks filtered by their H2 heading;
+   - `.site-hero`;
+   - cookie consent widget ids/classes (`#cookie-consent-bar`, `#cookie-settings-dialog`, `.cookie-accept-btn`, etc.);
+   - `body.site-nojs` as the hydration contract in `PageManager`;
+   - `.site-nav-responsive-container` for mobile overlay state.
+4. Avoid XPath, nth-child chains, and index selection across unrelated elements.
+
+Rules:
+- No `page.waitForTimeout(...)`, no `waitForLoadState('networkidle')`, no arbitrary timeout increases.
+- Use web-first assertions (`toBeVisible`, `toHaveText`, `toContainText`, `toHaveAttribute`, `toHaveCount`, `toHaveJSProperty`, `toBeHidden`, `toBeChecked`) and `expect.poll` only for composite checks (cookie presence, form validity).
+- Avoid branching/conditionals in tests. Unpredictable cookie overlays are handled centrally by `consentGuard`; cookie-specific tests opt out via `consentMode: 'manual'` option.
+- Assert business outcomes: visible copy, hrefs, open/collapsed state, URL/title, persisted cookies, HTTP 200/HTML, no same-origin write on invalid submit.
+
+## 4. Page objects, components, and fixtures
+
+- Page objects encapsulate locators and user actions; assertions inside page objects are named `expectXxx` so `playwright/expect-expect` recognizes them.
+- `PageManager` owns navigation:
+  - `goto(path)` → waits `load`, moves pointer to trigger delayed hydration, waits for `body:not(.site-nojs)`.
+  - `gotoEdc()` / `gotoBookDemo()` → goto + `expectLoaded`.
+  - `reloadInteractive()` → reload + hydration wait (used to verify cookie persistence meaningfully).
+- Fixtures (`src/fixtures/test.ts`):
+  - `pm`: ready-to-use `PageManager`; no hidden navigation.
+  - `consentMode`: option `'dismiss'` (default) or `'manual'`.
+  - `consentGuard`: auto fixture; when mode is `dismiss`, registers `page.addLocatorHandler` for the cookie Accept control.
+  - `newSession({ storageState? })`: creates an isolated browser context + page + `PageManager`, auto-closed in teardown.
+  - `diagnostics`: auto fixture collecting page errors, console errors, failed requests; attaches JSON on failure; fails on uncaught page errors only.
+- Prefer fixtures/POM over `test.beforeEach`; do not construct page objects inside ordinary tests (the fixture `newSession` exists for extra contexts).
+
+## 5. Safety, isolation, and test data
+
+- No real or fake lead data is entered into the demo form. Never click submit with a valid form.
+- Tests are fully parallel; each test gets a fresh browser context. Do not use `test.describe.configure({ mode: 'serial' })`.
+- For multi-context/session tests, use `newSession` (auto-closed) or explicit context management in `try/finally`.
+- Do not write `storageState` files to the repository; generate in-test and pass in memory.
+- Keep external link status checks out of the suite; internal link status checks use Playwright's `request` fixture.
+
+## 6. Debugging and failure handling
+
+1. Read the failing assertion and attached `browser-diagnostics.json`.
+2. Open the local HTML report (`npm run report`) or trace (`npx playwright show-trace ...`), inspect DOM/screenshot/video/network.
+3. Reproduce with `npx playwright test <file> --grep "<title>" --repeat-each=3 --workers=1` to distinguish determinism/flake.
+4. Classify as site regression, test bug, environment, or third-party issue. Do not mask with sleeps or blind timeouts.
+5. Update `src/support/constants.ts`, the demo site, and POM together, and update traceability and docs in the same change.
+6. Quarantine only with owner, reason, expiry ≤ 10 working days.
+
+## 7. Traceability
+
+- Every test maps to a `REQ-*` row and `MC-*` manual case in `docs/traceability-matrix.md`.
+- Update the matrix whenever a test is added, renamed, retagged, or removed, or when requirements change.
+- Record intentional gaps with owner/plan rather than leaving blanks.
+
+## 8. Pull request / review checklist
+
+**Scope and design**
+- [ ] Change maps to a traceability requirement/manual case.
+- [ ] Test placed at the right layer; no duplicated coverage without reason.
+- [ ] Tags and smoke membership are correct; smoke stays small.
+
+**Reliability and maintainability**
+- [ ] Uses `pm`/fixtures/components; expected values centralized in `constants.ts`.
+- [ ] Locators follow priority order; exceptions documented in code comments.
+- [ ] No fixed sleeps, `networkidle`, conditionals in tests, or arbitrary timeouts.
+- [ ] Assertions verify visible/business outcomes (content, href, state, cookies, HTTP status, no lead write).
+- [ ] Test is parallel-safe and isolated; no shared accounts/files/state.
+- [ ] No real lead data or destructive external actions.
+- [ ] Strict typecheck and lint pass; no `any`/unused code.
+
+**Validation and traceability**
+- [ ] `npm run typecheck`, `npm run lint`, `npm run test:e2e` pass locally.
+- [ ] Traceability matrix/docs updated if coverage changes.
+- [ ] Failure diagnostics/artifacts preserved.
+- [ ] CI green; flaky retries investigated, not ignored.
