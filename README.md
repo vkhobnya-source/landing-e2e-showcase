@@ -4,7 +4,7 @@
 
 A maintainable, parallel-safe Playwright + TypeScript E2E framework for a marketing landing page, demonstrated against a bundled demo site (`demo-site/`).
 
-The suite verifies user-visible content, navigation, FAQ behaviour, calls to action, the safe validation path of the demo booking form, cookie consent, context/session isolation, internal link integrity, and mobile navigation.
+The suite verifies user-visible content, navigation, FAQ behaviour, calls to action, the safe validation path of the demo booking form, cookie consent, context/session isolation, internal link integrity, mobile navigation, automated accessibility (axe) and keyboard/focus behaviour, and HTTP-level contracts (robots.txt, sitemap.xml, canonical redirects, 404 handling, security headers, Open Graph metadata, method handling).
 
 ## Quick start
 
@@ -23,19 +23,20 @@ Other scripts:
 | `npm run start:demo` | Start the demo landing page manually on `http://127.0.0.1:4173` |
 | `npm run typecheck` | Strict TypeScript check for config, page objects, fixtures, and tests |
 | `npm run lint` | ESLint with TypeScript and Playwright rules |
-| `npm run test:e2e` | Run all 23 tests in the default projects (Chromium desktop + mobile-chrome) |
+| `npm run test:e2e` | Run all 30 tests in the default projects (Chromium desktop + mobile-chrome) |
 | `npm run test:e2e:smoke` | Run the 7 critical-path `@smoke` tests |
 | `npm run test:e2e:regression` | Run all `@regression` tests (includes smoke subset) |
 | `npm run test:e2e:mobile` | Run the `mobile-chrome` Pixel 7 project tests |
 | `npm run test:e2e:links` | Run the internal link integrity test |
 | `npm run test:e2e:a11y` | Run axe WCAG 2.1 A/AA scans and keyboard/focus tests |
+| `npm run test:e2e:http` | Run the HTTP contract tests (`@http`) |
 | `npm run report` | Open the local Playwright HTML report |
 
 Environment options:
 
 - `E2E_HEADED=1` – run headed locally to watch interactions.
 - `E2E_BASE_URL` – point the suite at an externally hosted copy of the same demo site (disables the bundled `webServer`, defaults to `http://127.0.0.1:4173`).
-- `E2E_BROWSERS=all` – add the `firefox` and `webkit` desktop projects (65 tests across 4 projects, 1 documented WebKit keyboard skip; used by nightly CI). Default is `chromium` + `mobile-chrome` (23 tests).
+- `E2E_BROWSERS=all` – add the `firefox` and `webkit` desktop projects (72 tests across 4 projects, 71 pass + 1 documented WebKit keyboard skip; used by nightly CI). Default is `chromium` + `mobile-chrome` (30 tests).
 - `CI=1` – enables CI reporters, one retry, two workers, and `forbidOnly`.
 
 ## Project structure
@@ -68,6 +69,7 @@ landing-e2e-showcase/
     mobile.spec.ts              # mobile-chrome project: no horizontal overflow; mobile menu open/close
     accessibility.spec.ts       # axe WCAG 2.1 A/AA scans: landing, booking, open privacy dialog
     keyboard.spec.ts            # submenu Enter/Tab/Escape; dialog focus trap and focus restore
+    http-contract.spec.ts       # robots/sitemap/404/redirects/security headers/OG metadata/405+HEAD
   docs/
     test-strategy.md
     automation-standards.md
@@ -83,7 +85,8 @@ landing-e2e-showcase/
 - a demo booking form with seven labelled required fields;
 - a cookie consent banner with Accept / Reject / Customize, a privacy dialog, and persistence via cookies;
 - responsive mobile layout with an open/close menu overlay;
-- **delayed script hydration**: menus and cookie consent initialise only after the first pointer interaction, mirroring real-world deferred script loaders.
+- **delayed script hydration**: menus and cookie consent initialise only after the first pointer interaction, mirroring real-world deferred script loaders;
+- production-style HTTP behaviour: `robots.txt`, `sitemap.xml`, canonical trailing-slash `301` redirects (query preserved), an HTML `404` page with `noindex, nofollow`, `405` with `Allow: GET, HEAD` for unsupported methods, Open Graph/Twitter metadata, and security headers (`CSP` with a SHA-256 hash for the inline hydration script, `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, `Permissions-Policy`).
 
 Tests never touch third-party sites or real lead data; the demo site is fully owned by this repository.
 
@@ -94,15 +97,16 @@ Tests never touch third-party sites or real lead data; the demo site is fully ow
 - **`consentGuard` auto fixture** registers a Playwright locator handler that accepts the cookie banner before another action if it appears. Cookie tests opt into `test.use({ consentMode: 'manual' })` so they can assert the real banner, Reject/Customize/Accept behaviour, and persistence.
 - **`diagnostics` auto fixture** records uncaught page errors, console errors, and failed requests. Uncaught page errors fail tests; evidence is attached as `browser-diagnostics.json` on failure. Console/network noise is recorded as evidence only.
 - **`newSession` fixture** creates isolated browser contexts with their own `PageManager` and closes them in teardown, including for `storageState` reuse and fresh-context isolation tests.
-- **Projects and browser scope:** `chromium` runs the 16 desktop tests, `mobile-chrome` (Pixel 7 device, touch) runs `mobile.spec.ts`; desktop projects ignore mobile specs and the mobile project only matches them. `E2E_BROWSERS=all` adds `firefox` and `webkit` desktop projects without duplicating mobile coverage.
+- **Projects and browser scope:** `chromium` runs the 28 desktop tests (21 UI + 7 HTTP contract), `mobile-chrome` (Pixel 7 device, touch) runs `mobile.spec.ts`; desktop projects ignore mobile specs and the mobile project only matches them. `E2E_BROWSERS=all` adds `firefox` and `webkit` desktop projects, which run the 21 UI tests each and skip `mobile.spec.ts` and the browser-independent `http-contract.spec.ts` (HTTP contracts are verified once, not three times).
 - **Safety:** tests never fill or submit the booking form with valid lead data. The form test verifies required fields, native invalid state, that empty submission stays on the page with the form intact, and that no same-origin non-GET request is sent.
 - **Accessibility and keyboard:** `@axe-core/playwright` scans the EDC landing page (smoke), Book a Demo page, and the open privacy dialog against WCAG 2.1 A/AA tags; violations are reported as readable `rule: help (nodes)` lines. Keyboard tests cover Enter/Tab/Escape on the Products submenu and Tab-cycling/focus-restore inside the cookie dialog. The axe scan previously caught a real label-in-name defect on the form submit button (`aria-label="Submit"` with visible text `Book a Demo`), which was fixed in both the demo site and the page object. In WebKit, plain Tab skips links unless OS-level Full Keyboard Access is enabled, so the submenu Tab test is explicitly skipped there with a documented reason; the dialog keyboard test runs in all browsers.
+- **HTTP contract tests** use Playwright's `request` fixture (no browser page) to verify response-level behaviour: crawl policy and sitemap references, sitemap URL validity and destination status, `noindex` on 404, permanent trailing-slash redirects with query preservation, security headers across HTML/static/robots/error responses, Open Graph metadata, and `405` + `Allow` / `HEAD` method semantics. They need no browser engine, so they live in the `chromium` project only.
 
 ## Coverage summary
 
 - **Smoke (7 per default run):** 6 desktop smoke tests on Chromium (metadata/hero/stats/CTA, FAQ expand/collapse, primary nav + submenus, hero CTA navigation to booking page, cookie accept persistence, axe scan of the landing page) plus the mobile menu test on `mobile-chrome`.
-- **Regression (23 per default run):** 21 desktop tests on Chromium + 2 mobile tests on `mobile-chrome` — all smoke plus core sections, tiers, solutions, case studies, compliance badges, footer links, internal link status checks, form field/empty validation, reject/customize cookie flows, context isolation/`storageState`, mobile layout, brand/home link, axe scans of booking/dialog states, and keyboard/focus behaviour.
-- **Cross-browser (nightly):** the same 21 desktop tests run on Firefox and WebKit in addition to Chromium (65 tests across 4 projects; 64 pass + 1 documented WebKit Tab-to-link skip).
+- **Regression (30 per default run):** 28 desktop tests on Chromium (21 UI + 7 HTTP contract) + 2 mobile tests on `mobile-chrome` — all smoke plus core sections, tiers, solutions, case studies, compliance badges, footer links, internal link status checks, form field/empty validation, reject/customize cookie flows, context isolation/`storageState`, mobile layout, brand/home link, axe scans of booking/dialog states, keyboard/focus behaviour, and HTTP contracts for robots.txt, sitemap.xml, 404, redirects, security headers, Open Graph metadata, and method handling.
+- **Cross-browser (nightly):** the same 21 desktop UI tests run on Firefox and WebKit in addition to Chromium; HTTP contract tests run once in Chromium (72 tests across 4 projects; 71 pass + 1 documented WebKit Tab-to-link skip).
 - Full requirement → manual case → test mapping is in [docs/traceability-matrix.md](docs/traceability-matrix.md).
 
 ## Reports and failure evidence
@@ -119,13 +123,14 @@ Tests never touch third-party sites or real lead data; the demo site is fully ow
 2. `e2e` – all non-smoke tests split across two shards.
 3. `report` – merges shard blob reports into one HTML report artifact.
 
-Push/PR gates run the default projects (`chromium` + `mobile-chrome`, 23 tests). Scheduled and manual runs set `E2E_BROWSERS=all`, install Firefox/WebKit engines, and execute the full cross-browser matrix (65 tests across 4 projects).
+Push/PR gates run the default projects (`chromium` + `mobile-chrome`, 30 tests). Scheduled and manual runs set `E2E_BROWSERS=all`, install Firefox/WebKit engines, and execute the full cross-browser matrix (72 tests across 4 projects, 71 pass + 1 documented WebKit skip).
 
 ## Intentionally out of scope
 
 - **Authentication/RBAC:** the demo is a public marketing page with no login or roles.
 - **Real demo/lead submission:** not implemented by the demo site; only field contract, native validation, and "no same-origin write request on empty submit" are verified.
 - **External destination availability:** external hosts (e.g. LinkedIn) are contracted by href but not status-checked; only internal destinations are checked for HTTP 200.
+- **Real hosting/CDN and TLS headers:** HTTP contracts are verified against the bundled demo server; HSTS/TLS termination, CDN caching, and WAF rules depend on the hosting platform.
 - **Manual accessibility audit, visual regression, mobile Safari:** automated axe WCAG 2.1 A/AA scans and keyboard/focus tests are in the suite; manual screen-reader review, visual snapshots, and mobile WebKit (iPhone) are planned follow-ups. PR gate is Chromium desktop plus Pixel 7 emulation, and nightly adds Firefox/WebKit desktop. WebKit's plain Tab does not visit links without Full Keyboard Access, so that one submenu assertion is skipped there.
 
 See [docs/test-strategy.md](docs/test-strategy.md) and [docs/automation-standards.md](docs/automation-standards.md).

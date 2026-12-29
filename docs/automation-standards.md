@@ -22,7 +22,7 @@ src/
     components/headerComponent.ts
     components/cookieConsentComponent.ts
 tests/
-  <feature>.spec.ts              # content, faq, navigation, links, book-demo, cookie-consent, mobile, accessibility, keyboard
+  <feature>.spec.ts              # content, faq, navigation, links, book-demo, cookie-consent, mobile, accessibility, keyboard, http-contract
 docs/
   test-strategy.md
   automation-standards.md
@@ -37,7 +37,7 @@ docs/
 
 ## 2. Tags and suite membership
 
-Every test belongs to `@regression` on its enclosing `test.describe`. Smoke tests add `@smoke` on the individual test. Feature tags: `@content`, `@faq`, `@navigation`, `@links`, `@book-demo`, `@cookies`, `@mobile`, `@a11y`, `@keyboard`.
+Every test belongs to `@regression` on its enclosing `test.describe`. Smoke tests add `@smoke` on the individual test. Feature tags: `@content`, `@faq`, `@navigation`, `@links`, `@book-demo`, `@cookies`, `@mobile`, `@a11y`, `@keyboard`, `@http`.
 
 Current smoke subset (7, keep ≤ 10–12):
 1. content – loads with expected document metadata, hero value proposition, stats, and primary CTA
@@ -66,9 +66,10 @@ Rules:
 - No `page.waitForTimeout(...)`, no `waitForLoadState('networkidle')`, no arbitrary timeout increases.
 - Use web-first assertions (`toBeVisible`, `toHaveText`, `toContainText`, `toHaveAttribute`, `toHaveCount`, `toHaveJSProperty`, `toBeHidden`, `toBeChecked`, `toBeFocused`) and `expect.poll` only for composite checks (cookie presence, form validity).
 - Avoid branching/conditionals in tests. Unpredictable cookie overlays are handled centrally by `consentGuard`; cookie-specific tests opt out via `consentMode: 'manual'` option.
-- Assert business outcomes: visible copy, hrefs, open/collapsed state, URL/title, persisted cookies, HTTP 200/HTML, no same-origin write on invalid submit, zero axe violations, focus position after keyboard actions.
+- Assert business outcomes: visible copy, hrefs, open/collapsed state, URL/title, persisted cookies, HTTP 200/HTML, no same-origin write on invalid submit, zero axe violations, focus position after keyboard actions, response status/headers.
 - Accessibility checks use `expectNoAccessibilityViolations(page)` from `src/support/accessibility.ts` (axe tags `wcag2a, wcag2aa, wcag21a, wcag21aa`); do not assert raw axe JSON directly in specs.
 - A browser-specific skip must be narrow, carry an explicit reason string, and be documented in the traceability matrix (currently one WebKit skip for Tab-to-link navigation).
+- HTTP contract tests use Playwright's `request` fixture against `baseURL` (`SITE_ORIGIN`), assert status, content type, headers, and body contracts, and are intentionally excluded from the Firefox/WebKit projects (`testIgnore`) because they are browser-independent.
 
 ## 4. Page objects, components, and fixtures
 
@@ -84,6 +85,7 @@ Rules:
   - `newSession({ storageState? })`: creates an isolated browser context + page + `PageManager`, auto-closed in teardown.
   - `diagnostics`: auto fixture collecting page errors, console errors, failed requests; attaches JSON on failure; fails on uncaught page errors only.
 - Prefer fixtures/POM over `test.beforeEach`; do not construct page objects inside ordinary tests (the fixture `newSession` exists for extra contexts).
+- Browser-independent HTTP contract specs (`http-contract.spec.ts`) do not use `pm`; they use the built-in `request` fixture and constants for expected URLs/metadata.
 
 ## 5. Safety, isolation, and test data
 
@@ -91,7 +93,8 @@ Rules:
 - Tests are fully parallel; each test gets a fresh browser context. Do not use `test.describe.configure({ mode: 'serial' })`.
 - For multi-context/session tests, use `newSession` (auto-closed) or explicit context management in `try/finally`.
 - Do not write `storageState` files to the repository; generate in-test and pass in memory.
-- Keep external link status checks out of the suite; internal link status checks use Playwright's `request` fixture.
+- Keep external link status checks out of the suite; internal link status checks and HTTP contract checks use Playwright's `request` fixture.
+- HTTP contract checks must not depend on browser-specific behaviour; if a check needs rendering (e.g. meta tags injected by JS), keep it in a browser spec instead.
 
 ## 6. Debugging and failure handling
 
@@ -119,9 +122,10 @@ Rules:
 - [ ] Uses `pm`/fixtures/components; expected values centralized in `constants.ts`.
 - [ ] Locators follow priority order; exceptions documented in code comments.
 - [ ] No fixed sleeps, `networkidle`, conditionals in tests, or arbitrary timeouts.
-- [ ] Assertions verify visible/business outcomes (content, href, state, cookies, HTTP status, no lead write, focus/axe results).
+- [ ] Assertions verify visible/business outcomes (content, href, state, cookies, HTTP status/headers, no lead write, focus/axe results).
 - [ ] Accessibility/keyboard changes use the shared axe helper, assert focus position explicitly, and document any browser-specific skip with a reason.
 - [ ] Accessible name matches visible label for interactive controls (WCAG 2.5.3 Label in Name).
+- [ ] HTTP contract changes assert status, content type, and headers with relative or normalized URLs (not environment-specific absolute hosts unless the contract requires it).
 - [ ] Test is parallel-safe and isolated; no shared accounts/files/state.
 - [ ] No real lead data or destructive external actions.
 - [ ] Strict typecheck and lint pass; no `any`/unused code.

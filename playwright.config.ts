@@ -8,19 +8,22 @@ const allBrowsers = process.env.E2E_BROWSERS === 'all'
 /**
  * Default projects (local and PR gate): Chromium desktop + mobile Chrome.
  * Set `E2E_BROWSERS=all` (nightly CI) to add Firefox and WebKit desktop projects.
- * Mobile specs run only in the `mobile-chrome` project.
+ * Mobile specs run only in the `mobile-chrome` project; browser-independent
+ * HTTP contract tests run only in the `chromium` project to avoid triple execution.
  */
+const browserIndependentSpecs = [/mobile\.spec\.ts/, /http-contract\.spec\.ts/]
+
 const crossBrowserProjects = allBrowsers
   ? [
       {
         name: 'firefox',
         use: { ...devices['Desktop Firefox'], viewport: { width: 1440, height: 900 } },
-        testIgnore: /mobile\.spec\.ts/,
+        testIgnore: browserIndependentSpecs,
       },
       {
         name: 'webkit',
         use: { ...devices['Desktop Safari'], viewport: { width: 1440, height: 900 } },
-        testIgnore: /mobile\.spec\.ts/,
+        testIgnore: browserIndependentSpecs,
       },
     ]
   : []

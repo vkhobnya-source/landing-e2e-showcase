@@ -1,4 +1,5 @@
 import { createServer } from 'node:http'
+import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { dirname, join } from 'node:path'
@@ -405,7 +406,39 @@ function cookieMarkup() {
 </div>`
 }
 
-function documentHtml({ title, description, canonical, body }) {
+const CLIENT_SCRIPT_HASH = createHash('sha256').update(clientScript, 'utf8').digest('base64')
+
+const SECURITY_HEADERS = {
+  'x-content-type-options': 'nosniff',
+  'x-frame-options': 'DENY',
+  'referrer-policy': 'strict-origin-when-cross-origin',
+  'permissions-policy': 'camera=(), microphone=(), geolocation=()',
+  'content-security-policy': [
+    "default-src 'self'",
+    `script-src 'sha256-${CLIENT_SCRIPT_HASH}'`,
+    "style-src 'self'",
+    "img-src 'self'",
+    "font-src 'self'",
+    "connect-src 'self'",
+    "object-src 'none'",
+    "base-uri 'self'",
+    "form-action 'self'",
+    "frame-ancestors 'none'",
+  ].join('; '),
+}
+
+function documentHtml({ title, description, canonical, robots = 'index, follow', body }) {
+  const openGraph = [
+    `<meta property="og:site_name" content="Aster EDC">`,
+    `<meta property="og:type" content="website">`,
+    `<meta property="og:title" content="${esc(title)}">`,
+    description ? `<meta property="og:description" content="${esc(description)}">` : '',
+    canonical ? `<meta property="og:url" content="${esc(canonical)}">` : '',
+    `<meta name="twitter:card" content="summary">`,
+  ]
+    .filter(Boolean)
+    .join('\n  ')
+
   return `<!doctype html>
 <html lang="en-US">
 <head>
@@ -413,8 +446,9 @@ function documentHtml({ title, description, canonical, body }) {
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>${esc(title)}</title>
   ${description ? `<meta name="description" content="${esc(description)}">` : ''}
-  <meta name="robots" content="index, follow">
+  <meta name="robots" content="${esc(robots)}">
   ${canonical ? `<link rel="canonical" href="${esc(canonical)}">` : ''}
+  ${openGraph}
   <link rel="stylesheet" href="/assets/styles.css">
   <link rel="icon" type="image/svg+xml" href="/assets/logo.svg">
 </head>
@@ -610,26 +644,51 @@ function notFoundPage() {
     <p><a href="${EDC_PATH}">Back to Electronic Data Capture</a></p>
   </section>
 </main>`
-  return documentHtml({ title: 'Page not found | Aster EDC', body })
+  return documentHtml({ title: 'Page not found | Aster EDC', robots: 'noindex, nofollow', body })
 }
 
-function send(req, res, status, contentType, body) {
+function send(req, res, status, contentType, body, extraHeaders = {}) {
   res.writeHead(status, {
     'content-type': contentType,
     'cache-control': 'no-store',
+    ...SECURITY_HEADERS,
+    ...extraHeaders,
   })
   res.end(req.method === 'HEAD' ? undefined : body)
+}
+
+const HTML_ROUTES = new Set([
+  '/',
+  EDC_PATH,
+  BOOK_DEMO_PATH,
+  ...Object.keys(GENERIC_PAGE_TITLES),
+])
+
+function hasCanonicalTrailingSlash(path) {
+  return HTML_ROUTES.has(`${path}/`) || /^\/resources\/[a-z0-9-]+$/.test(path)
 }
 
 const server = createServer((req, res) => {
   const method = req.method ?? 'GET'
   if (method !== 'GET' && method !== 'HEAD') {
-    send(req, res, 405, 'text/plain; charset=utf-8', 'Method Not Allowed')
+    send(req, res, 405, 'text/plain; charset=utf-8', 'Method Not Allowed', {
+      allow: 'GET, HEAD',
+    })
     return
   }
 
   const url = new URL(req.url ?? '/', ORIGIN)
   const path = url.pathname
+
+  if (!path.endsWith('/') && hasCanonicalTrailingSlash(path)) {
+    res.writeHead(301, {
+      location: `${path}/${url.search}`,
+      'cache-control': 'no-store',
+      ...SECURITY_HEADERS,
+    })
+    res.end()
+    return
+  }
 
   if (path === '/assets/styles.css') {
     send(req, res, 200, 'text/css; charset=utf-8', stylesCss)
