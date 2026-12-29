@@ -15,6 +15,8 @@
     "test:e2e:links": "playwright test --grep @links",
     "test:e2e:a11y": "playwright test --grep @a11y",
     "test:e2e:http": "playwright test --grep @http",
+    "test:e2e:visual": "playwright test --grep @visual",
+    "test:e2e:visual:update": "playwright test --grep @visual --update-snapshots",
     "report": "playwright show-report"
   },
   "devDependencies": {

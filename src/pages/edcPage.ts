@@ -48,8 +48,24 @@ export class EdcPage {
     return this.sectionByHeading('Frequently Asked Questions (FAQ)')
   }
 
+  get tiersSection(): Locator {
+    return this.sectionByHeading('Choose the right EDC tier for your study')
+  }
+
+  get solutionsSection(): Locator {
+    return this.sectionByHeading('Aster EDC Solutions')
+  }
+
+  get testimonialsSection(): Locator {
+    return this.sectionByHeading('Customer Testimonials')
+  }
+
   get complianceSection(): Locator {
     return this.sectionByHeading('Global security and compliance')
+  }
+
+  get footerNavigation(): Locator {
+    return this.footer.getByRole('navigation', { name: 'Footer', exact: true })
   }
 
   faqItem(question: string): Locator {
