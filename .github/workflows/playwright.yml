@@ -52,7 +52,7 @@ jobs:
         run: |
           mkdir -p test-results
           set -o pipefail
-          npm run test:e2e:smoke -- --reporter=blob 2>&1 | tee test-results/playwright-output.txt
+          npm run test:e2e:smoke -- --reporter=blob,line 2>&1 | tee test-results/playwright-output.txt
 
       - name: Upload smoke blob report
         if: always()
@@ -114,7 +114,7 @@ jobs:
         run: |
           mkdir -p test-results
           set -o pipefail
-          npx playwright test --grep-invert=@smoke --shard=${{ matrix.shard }}/2 --reporter=blob 2>&1 | tee test-results/playwright-output.txt
+          npx playwright test --grep-invert=@smoke --shard=${{ matrix.shard }}/2 --reporter=blob,line 2>&1 | tee test-results/playwright-output.txt
 
       - name: Upload this shard's blob report
         if: always()
@@ -132,7 +132,7 @@ jobs:
           path: test-results/
           retention-days: 7
 
-      - name: Publish shard failure output to job summary
+      - name: Publish shard failure output to job summary and annotations
         if: failure()
         run: |
           if [ -f test-results/playwright-output.txt ]; then
@@ -142,6 +142,13 @@ jobs:
               tail -n 160 test-results/playwright-output.txt
               echo '```'
             } >> "$GITHUB_STEP_SUMMARY"
+            grep -E '[0-9]+\) \[|Error:|Expected|Received|pixels|ratio|snapshot|Screenshot|diff' test-results/playwright-output.txt \
+              | tail -n 30 \
+              | while IFS= read -r line; do
+                  line="${line//'%'/'%25'}"
+                  line="${line//$'\r'/}"
+                  echo "::error title=Playwright failure::${line}"
+                done
           fi
 
   report:
